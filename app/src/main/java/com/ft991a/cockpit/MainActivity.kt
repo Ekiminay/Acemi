@@ -462,6 +462,29 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         }
         solPanel.addView(lblFrekans)
+        val adimSatir = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 76
+            ).apply { bottomMargin = 8 }
+        }
+        val btnChEksi = android.widget.Button(this).apply {
+            text = "◀  KANAL -"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1e293b"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = 6 }
+            setOnClickListener { thread { catGonder("DN;", false) } }
+        }
+        val btnChArti = android.widget.Button(this).apply {
+            text = "KANAL +  ▶"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1e293b"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = 6 }
+            setOnClickListener { thread { catGonder("UP;", false) } }
+        }
+        adimSatir.addView(btnChEksi)
+        adimSatir.addView(btnChArti)
+        solPanel.addView(adimSatir)
 
         val btnPtt = android.widget.Button(this).apply {
             text = "PTT (MANDAL)"
@@ -570,7 +593,7 @@ class MainActivity : AppCompatActivity() {
             columnCount = 3
             rowCount = 2
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 190
+                LinearLayout.LayoutParams.MATCH_PARENT, 224
             ).apply { topMargin = 10 }
         }
         fun hucre(b: android.widget.Button) {
@@ -712,5 +735,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
+
 
 
