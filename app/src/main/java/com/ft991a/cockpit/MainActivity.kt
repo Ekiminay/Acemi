@@ -254,6 +254,109 @@ class MainActivity : AppCompatActivity() {
         kap.addView(satir)
     }
 
+    private fun hafizaPenceresiAc() {
+        val dialog = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val kap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#060911"))
+            setPadding(16, 12, 16, 12)
+        }
+        val baslik = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.parseColor("#1e1b4b"))
+            setPadding(14, 10, 14, 10)
+        }
+        val tvBaslik = TextView(this).apply {
+            text = "FT-991A HAFIZA KANALLARI (MT001-MT117)"
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val btnKapat = android.widget.Button(this).apply {
+            text = "GERİ DÖN"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#dc2626"))
+            setOnClickListener { dialog.dismiss() }
+        }
+        baslik.addView(tvBaslik)
+        baslik.addView(btnKapat)
+        kap.addView(baslik)
+
+        val kaydir = android.widget.ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+            ).apply { topMargin = 10 }
+        }
+        val izgara = android.widget.GridLayout(this).apply {
+            columnCount = 4
+        }
+        kaydir.addView(izgara)
+        kap.addView(kaydir)
+        dialog.setContentView(kap)
+        dialog.show()
+
+        thread {
+            val modHarita = mapOf(
+                '1' to "LSB", '2' to "USB", '3' to "CW", '4' to "FM", '5' to "AM",
+                '6' to "RTTY-L", '7' to "CW-R", '8' to "DATA-L", '9' to "RTTY-U",
+                'A' to "DATA-FM", 'B' to "FM-N", 'C' to "DATA-U", 'D' to "AM-N", 'E' to "C4FM"
+            )
+            val shiftHarita = mapOf('0' to "SIMP", '1' to "+", '2' to "-")
+            val desen = Regex("""^MT(\d{3})(\d{9})([+-]\d{4})(\d)(\d)([0-9A-E])(\d)(\d)(\d{2})([012])(\d)(.*)$""")
+            val liste = mutableListOf<Triple<Int, String, String>>()
+
+            if (serialPort != null) {
+                for (ch in 1..117) {
+                    val mt = catGonder(String.format(java.util.Locale.US, "MT%03d;", ch), true).trimEnd(';')
+                    val m = desen.matchEntire(mt) ?: continue
+                    val hz = m.groupValues[2].toLongOrNull() ?: continue
+                    if (hz <= 0L) continue
+                    val mod = modHarita[m.groupValues[6].first()] ?: "FM"
+                    val sh = shiftHarita[m.groupValues[10].first()] ?: "SIMP"
+                    val ad = m.groupValues[12].trim().ifEmpty { String.format(java.util.Locale.US, "CH-%02d", ch) }
+                    val alt = String.format(java.util.Locale.US, "%.3f [%s %s]", hz / 1_000_000.0, mod, sh)
+                    liste.add(Triple(ch, ad, alt))
+                }
+            }
+
+            if (liste.isEmpty()) {
+                liste.addAll(
+                    listOf(
+                        Triple(1, "2M ÇAĞRI", "145.500 [FM SIMP]"),
+                        Triple(2, "70CM ÇAĞRI", "433.500 [FM SIMP]"),
+                        Triple(3, "ANKARA R1", "145.625 [FM -]"),
+                        Triple(4, "ANKARA R3", "145.675 [FM -]")
+                    )
+                )
+            }
+
+            ui.post {
+                tvBaslik.text = "HAFIZA KANALLARI (${liste.size} kanal)"
+                liste.forEach { (ch, ad, alt) ->
+                    val kart = android.widget.Button(this).apply {
+                        text = String.format(java.util.Locale.US, "CH-%02d  %s\n%s", ch, ad.take(12), alt)
+                        textSize = 12f
+                        setTextColor(Color.WHITE)
+                        setBackgroundColor(Color.parseColor("#1e293b"))
+                        layoutParams = android.widget.GridLayout.LayoutParams().apply {
+                            width = 445
+                            height = 110
+                            setMargins(6, 6, 6, 6)
+                        }
+                        setOnClickListener {
+                            thread { catGonder(String.format(java.util.Locale.US, "MC%03d;", ch), false) }
+                            lblDurum.text = String.format(java.util.Locale.US, "CH-%02d seçildi: %s (%s)", ch, ad, alt)
+                            dialog.dismiss()
+                        }
+                    }
+                    izgara.addView(kart)
+                }
+            }
+        }
+    }
+
     private fun iskeletOlustur() {
         val kok = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -292,6 +395,18 @@ class MainActivity : AppCompatActivity() {
             ).apply { marginStart = 12 }
         }
         ust.addView(lblAtas)
+        val btnHafiza = android.widget.Button(this).apply {
+            text = "HAFIZA (CH)"
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#6d28d9"))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = 12 }
+            setOnClickListener { hafizaPenceresiAc() }
+        }
+        ust.addView(btnHafiza)
         kok.addView(ust)
 
         val govde = LinearLayout(this).apply {
@@ -597,4 +712,5 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
+
 
