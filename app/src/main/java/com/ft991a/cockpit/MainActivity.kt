@@ -371,18 +371,23 @@ class MainActivity : AppCompatActivity() {
                 'A' to "DATA-FM", 'B' to "FM-N", 'C' to "DATA-U", 'D' to "AM-N", 'E' to "C4FM"
             )
             val shiftHarita = mapOf('0' to "SIMP", '1' to "+", '2' to "-")
-            val desen = Regex("""^MT(\d{3})(\d{9})([+-]\d{4})(\d)(\d)([0-9A-E])(\d)(\d)(\d{2})([012])(\d)(.*)$""")
+            val esnekDesen = Regex("MT(\\d{3})(\\d{9})(.*)")
             val liste = mutableListOf<Triple<Int, String, String>>()
 
             if (serialPort != null) {
                 for (ch in 1..117) {
-                    val mt = catGonder(String.format(Locale.US, "MT%03d;", ch), true).trimEnd(';')
-                    val m = desen.matchEntire(mt) ?: continue
+                    val mt = catGonder(String.format(Locale.US, "MT%03d;", ch), true).trim().trimEnd(';')
+                    if (!mt.contains("MT") || mt.contains("?")) continue
+                    val m = esnekDesen.find(mt) ?: continue
                     val hz = m.groupValues[2].toLongOrNull() ?: continue
                     if (hz <= 0L) continue
-                    val mod = modHarita[m.groupValues[6].first()] ?: "FM"
-                    val sh = shiftHarita[m.groupValues[10].first()] ?: "SIMP"
-                    val ad = m.groupValues[12].trim().ifEmpty { String.format(Locale.US, "CH-%02d", ch) }
+                    val kuyruk = m.groupValues[3]
+                    val modChar = kuyruk.getOrNull(7) ?: '4'
+                    val shChar = kuyruk.getOrNull(12) ?: '0'
+                    val mod = modHarita[modChar] ?: "FM"
+                    val sh = shiftHarita[shChar] ?: "SIMP"
+                    val etiketHam = if (kuyruk.length > 14) kuyruk.substring(14).trim() else ""
+                    val ad = etiketHam.ifEmpty { String.format(Locale.US, "CH-%02d", ch) }
                     val alt = String.format(Locale.US, "%.3f [%s %s]", hz / 1_000_000.0, mod, sh)
                     liste.add(Triple(ch, ad, alt))
                 }
@@ -604,20 +609,31 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 74).apply { bottomMargin = 8 }
         }
-        adimSatir.addView(Button(this).apply {
-            text = "◀  KANAL -"
+        fun adimButon(yazi: String, komut: String, sagBosluk: Int, solBosluk: Int) = Button(this).apply {
+            text = yazi
+            textSize = 15f
+            setAllCaps(false)
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#1e293b"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = 6 }
-            setOnClickListener { thread { catGonder("DN;", false) } }
-        })
-        adimSatir.addView(Button(this).apply {
-            text = "KANAL +  ▶"
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#1e293b"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = 6 }
-            setOnClickListener { thread { catGonder("UP;", false) } }
-        })
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                marginEnd = sagBosluk
+                marginStart = solBosluk
+            }
+            setOnTouchListener { v, e ->
+                when (e.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        v.setBackgroundColor(Color.parseColor("#0284c7"))
+                        thread { catGonder(komut, false) }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        v.setBackgroundColor(Color.parseColor("#1e293b"))
+                    }
+                }
+                true
+            }
+        }
+        adimSatir.addView(adimButon("◀  KANAL -", "DN;", 6, 0))
+        adimSatir.addView(adimButon("KANAL +  ▶", "UP;", 0, 6))
         solPanel.addView(adimSatir)
 
         var moniAcik = false
@@ -831,7 +847,7 @@ class MainActivity : AppCompatActivity() {
             while (!isFinishing) {
                 val saatStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
                 if (serialPort != null) {
-                    val fa = catGonder("FA;", true)
+                    val fa = catGonder("IF;", true)
                     val rm5 = catGonder("RM5;", true)
                     val rm6 = catGonder("RM6;", true)
                     val sm0 = catGonder("SM0;", true)
@@ -845,9 +861,11 @@ class MainActivity : AppCompatActivity() {
                     val swr = swrKalibre(swrHam)
                     ui.post {
                         lblSaat.text = saatStr
-                        val faTemiz = Regex("""FA(\d{9})""").find(fa)?.groupValues?.get(1)
-                        if (faTemiz != null) {
-                            faTemiz.toLongOrNull()?.let { hz ->
+                        val ifEslesme = Regex("IF\\d{3}(\\d{9})").find(fa)
+                        val faFallback = if (ifEslesme == null) catGonder("FA;", true) else ""
+                        val hzStr = ifEslesme?.groupValues?.get(1) ?: Regex("FA(\\d{9})").find(faFallback)?.groupValues?.get(1)
+                        if (hzStr != null) {
+                            hzStr.toLongOrNull()?.let { hz ->
                                 if (hz > 0) lblFrekans.text = String.format(Locale.US, "%.3f", hz / 1_000_000.0)
                             }
                         }
@@ -865,6 +883,7 @@ class MainActivity : AppCompatActivity() {
     }
 }
 // ==================== PARÇA 6B / 2 BİTİŞ ======================
+
 
 
 
