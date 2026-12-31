@@ -188,12 +188,12 @@ class MainActivity : AppCompatActivity() {
             val p = serialPort ?: return ""
             return try {
                 val temiz = if (cmd.endsWith(";")) cmd else "$cmd;"
-                p.purgeHwBuffers(true, false)
+                p.purgeHwBuffers(true, true)
                 p.write(temiz.toByteArray(Charsets.US_ASCII), 250)
                 if (!yanitBekle) return "OK"
                 val sb = StringBuilder()
                 val buf = ByteArray(64)
-                val bitis = System.currentTimeMillis() + 90
+                val bitis = System.currentTimeMillis() + 140
                 while (System.currentTimeMillis() < bitis) {
                     val n = p.read(buf, 20)
                     if (n > 0) {
@@ -835,14 +835,19 @@ class MainActivity : AppCompatActivity() {
                     val rm5 = catGonder("RM5;", true)
                     val rm6 = catGonder("RM6;", true)
                     val sm0 = catGonder("SM0;", true)
-                    val pwrHam = rm5.drop(3).take(3).toIntOrNull() ?: 0
-                    val swrHam = rm6.drop(3).take(3).toIntOrNull() ?: 0
-                    val smHam = sm0.drop(3).take(3).toIntOrNull() ?: 0
+                    fun degerCek(yanit: String, onek: String): Int {
+                        val m = Regex(onek + """(\d{3})""").find(yanit)
+                        return m?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                    }
+                    val pwrHam = degerCek(rm5, "RM5")
+                    val swrHam = degerCek(rm6, "RM6")
+                    val smHam = degerCek(sm0, "SM0")
                     val swr = swrKalibre(swrHam)
                     ui.post {
                         lblSaat.text = saatStr
-                        if (fa.startsWith("FA") && fa.length >= 11) {
-                            fa.substring(2, 11).toLongOrNull()?.let { hz ->
+                        val faTemiz = Regex("""FA(\d{9})""").find(fa)?.groupValues?.get(1)
+                        if (faTemiz != null) {
+                            faTemiz.toLongOrNull()?.let { hz ->
                                 if (hz > 0) lblFrekans.text = String.format(Locale.US, "%.3f", hz / 1_000_000.0)
                             }
                         }
@@ -860,6 +865,7 @@ class MainActivity : AppCompatActivity() {
     }
 }
 // ==================== PARÇA 6B / 2 BİTİŞ ======================
+
 
 
 
