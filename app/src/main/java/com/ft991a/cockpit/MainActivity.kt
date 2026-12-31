@@ -1,12 +1,15 @@
-﻿// ==================== PARÇA 1 / 3 BAŞLANGIÇ ====================
+// ==================== PARÇA 1 / 6 BAŞLANGIÇ ====================
 package com.ft991a.cockpit
 
+import android.app.Dialog
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
@@ -15,14 +18,22 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.widget.Button
+import android.widget.GridLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
@@ -35,6 +46,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var lblUsb: TextView
     private lateinit var lblAtas: TextView
+    private lateinit var lblSaat: TextView
     private lateinit var lblDurum: TextView
     private lateinit var solPanel: LinearLayout
     private lateinit var sagPanel: LinearLayout
@@ -101,12 +113,12 @@ class MainActivity : AppCompatActivity() {
                 )
         }
     }
-// ==================== PARÇA 1 / 3 BİTİŞ ======================
-// ==================== PARÇA 2 / 3 BAŞLANGIÇ ====================
+// ==================== PARÇA 1 / 6 BİTİŞ ======================
+// ==================== PARÇA 2 / 6 BAŞLANGIÇ ====================
     private fun usbTaraVeBaglan() {
         val drivers = UsbSerialProber.getDefaultProber().findAllDrivers(usbManager)
         if (drivers.isEmpty()) {
-            lblDurum.text = "USB bekleniyor (1920x1200 yatay iskelet)"
+            lblDurum.text = "USB bekleniyor (1920x1200 yatay kokpit)"
             return
         }
         val dev = drivers.first().device
@@ -196,8 +208,60 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
-// ==================== PARÇA 2 / 3 BİTİŞ ======================
-// ==================== PARÇA 3 / 3 BAŞLANGIÇ ====================
+// ==================== PARÇA 2 / 6 BİTİŞ ======================
+// ==================== PARÇA 3 / 6 BAŞLANGIÇ ====================
+    private class OlcekliMetreView(ctx: Context) : View(ctx) {
+        var sYuzde: Int = 0
+        var swrDeger: Double = 1.0
+        var yayinda: Boolean = false
+
+        private val bgPaint = Paint().apply { color = Color.parseColor("#1e293b") }
+        private val barPaint = Paint()
+        private val yaziPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            textSize = 22f
+        }
+        private val etiketPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#38bdf8")
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            textSize = 22f
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val x1 = 135f
+            val x2 = (width.toFloat() - 8f).coerceAtLeast(x1 + 10f)
+
+            etiketPaint.color = if (yayinda) Color.parseColor("#ef4444") else Color.parseColor("#38bdf8")
+            canvas.drawText(if (yayinda) "PWR" else "S-MTR", 6f, 31f, etiketPaint)
+            canvas.drawRect(x1, 6f, x2, 38f, bgPaint)
+            val sDol = x1 + (x2 - x1) * (sYuzde.coerceIn(0, 100) / 100f)
+            barPaint.color = when {
+                yayinda -> Color.parseColor("#ef4444")
+                sYuzde < 85 -> Color.parseColor("#f59e0b")
+                else -> Color.parseColor("#22c55e")
+            }
+            canvas.drawRect(x1, 6f, sDol, 38f, barPaint)
+            canvas.drawText("S1   S3   S5   S7   S9   +20   +40", x1 + 12f, 30f, yaziPaint)
+
+            etiketPaint.color = if (swrDeger >= 2.0) Color.parseColor("#ef4444") else Color.parseColor("#38bdf8")
+            canvas.drawText(String.format(Locale.US, "SWR %.1f", swrDeger), 6f, 71f, etiketPaint)
+            canvas.drawRect(x1, 46f, x2, 78f, bgPaint)
+            if (yayinda || swrDeger > 1.0) {
+                val oran = ((swrDeger - 1.0) / 2.5).toFloat().coerceIn(0f, 1f)
+                val swrDol = x1 + (x2 - x1) * oran
+                barPaint.color = when {
+                    swrDeger < 1.5 -> Color.parseColor("#22c55e")
+                    swrDeger < 2.0 -> Color.parseColor("#f59e0b")
+                    else -> Color.parseColor("#ef4444")
+                }
+                canvas.drawRect(x1, 46f, swrDol, 78f, barPaint)
+            }
+            canvas.drawText("1.0     1.5     2.0     2.5     3.0+", x1 + 12f, 70f, yaziPaint)
+        }
+    }
+
     private fun swrKalibre(ham: Int): Double = when {
         ham <= 64 -> 1.0 + (ham / 64.0) * 0.5
         ham <= 128 -> 1.5 + ((ham - 64) / 64.0) * 0.5
@@ -234,18 +298,18 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.END
             width = 110
         }
-        val sb = android.widget.SeekBar(this).apply {
+        val sb = SeekBar(this).apply {
             this.max = max - min
             progress = (bas - min).coerceIn(0, max - min)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
                     val v = p + min
                     tvVal.text = "$v$birim"
                     if (fromUser) thread { onDegis(v) }
                 }
-                override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
-                override fun onStopTrackingTouch(s: android.widget.SeekBar?) {}
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
             })
         }
         satir.addView(tvAd)
@@ -253,9 +317,10 @@ class MainActivity : AppCompatActivity() {
         satir.addView(tvVal)
         kap.addView(satir)
     }
-
+// ==================== PARÇA 3 / 6 BİTİŞ ======================
+// ==================== PARÇA 4 / 6 BAŞLANGIÇ ====================
     private fun hafizaPenceresiAc() {
-        val dialog = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val dialog = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         val kap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.parseColor("#060911"))
@@ -274,7 +339,7 @@ class MainActivity : AppCompatActivity() {
             typeface = Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val btnKapat = android.widget.Button(this).apply {
+        val btnKapat = Button(this).apply {
             text = "GERİ DÖN"
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#dc2626"))
@@ -284,14 +349,12 @@ class MainActivity : AppCompatActivity() {
         baslik.addView(btnKapat)
         kap.addView(baslik)
 
-        val kaydir = android.widget.ScrollView(this).apply {
+        val kaydir = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
             ).apply { topMargin = 10 }
         }
-        val izgara = android.widget.GridLayout(this).apply {
-            columnCount = 4
-        }
+        val izgara = GridLayout(this).apply { columnCount = 4 }
         kaydir.addView(izgara)
         kap.addView(kaydir)
         dialog.setContentView(kap)
@@ -309,14 +372,14 @@ class MainActivity : AppCompatActivity() {
 
             if (serialPort != null) {
                 for (ch in 1..117) {
-                    val mt = catGonder(String.format(java.util.Locale.US, "MT%03d;", ch), true).trimEnd(';')
+                    val mt = catGonder(String.format(Locale.US, "MT%03d;", ch), true).trimEnd(';')
                     val m = desen.matchEntire(mt) ?: continue
                     val hz = m.groupValues[2].toLongOrNull() ?: continue
                     if (hz <= 0L) continue
                     val mod = modHarita[m.groupValues[6].first()] ?: "FM"
                     val sh = shiftHarita[m.groupValues[10].first()] ?: "SIMP"
-                    val ad = m.groupValues[12].trim().ifEmpty { String.format(java.util.Locale.US, "CH-%02d", ch) }
-                    val alt = String.format(java.util.Locale.US, "%.3f [%s %s]", hz / 1_000_000.0, mod, sh)
+                    val ad = m.groupValues[12].trim().ifEmpty { String.format(Locale.US, "CH-%02d", ch) }
+                    val alt = String.format(Locale.US, "%.3f [%s %s]", hz / 1_000_000.0, mod, sh)
                     liste.add(Triple(ch, ad, alt))
                 }
             }
@@ -335,28 +398,29 @@ class MainActivity : AppCompatActivity() {
             ui.post {
                 tvBaslik.text = "HAFIZA KANALLARI (${liste.size} kanal)"
                 liste.forEach { (ch, ad, alt) ->
-                    val kart = android.widget.Button(this).apply {
-                        text = String.format(java.util.Locale.US, "CH-%02d  %s\n%s", ch, ad.take(12), alt)
+                    izgara.addView(Button(this).apply {
+                        text = String.format(Locale.US, "CH-%02d  %s\n%s", ch, ad.take(12), alt)
                         textSize = 12f
+                        setAllCaps(false)
                         setTextColor(Color.WHITE)
                         setBackgroundColor(Color.parseColor("#1e293b"))
-                        layoutParams = android.widget.GridLayout.LayoutParams().apply {
+                        layoutParams = GridLayout.LayoutParams().apply {
                             width = 445
                             height = 110
                             setMargins(6, 6, 6, 6)
                         }
                         setOnClickListener {
-                            thread { catGonder(String.format(java.util.Locale.US, "MC%03d;", ch), false) }
-                            lblDurum.text = String.format(java.util.Locale.US, "CH-%02d seçildi: %s (%s)", ch, ad, alt)
+                            thread { catGonder(String.format(Locale.US, "MC%03d;", ch), false) }
+                            lblDurum.text = String.format(Locale.US, "CH-%02d seçildi: %s (%s)", ch, ad, alt)
                             dialog.dismiss()
                         }
-                    }
-                    izgara.addView(kart)
+                    })
                 }
             }
         }
     }
-
+// ==================== PARÇA 4 / 6 BİTİŞ ======================
+// ==================== PARÇA 5 / 6 BAŞLANGIÇ ====================
     private fun iskeletOlustur() {
         val kok = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -395,9 +459,10 @@ class MainActivity : AppCompatActivity() {
             ).apply { marginStart = 12 }
         }
         ust.addView(lblAtas)
-        val btnHafiza = android.widget.Button(this).apply {
+        ust.addView(Button(this).apply {
             text = "HAFIZA (CH)"
             textSize = 13f
+            setAllCaps(false)
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#6d28d9"))
             layoutParams = LinearLayout.LayoutParams(
@@ -405,8 +470,15 @@ class MainActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { marginStart = 12 }
             setOnClickListener { hafizaPenceresiAc() }
+        })
+        ust.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+        lblSaat = TextView(this).apply {
+            text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+            setTextColor(Color.parseColor("#fbbf24"))
+            typeface = Typeface.MONOSPACE
+            textSize = 20f
         }
-        ust.addView(btnHafiza)
+        ust.addView(lblSaat)
         kok.addView(ust)
 
         val govde = LinearLayout(this).apply {
@@ -435,23 +507,64 @@ class MainActivity : AppCompatActivity() {
         govde.addView(sagPanel)
         kok.addView(govde)
 
-        val lblBar = TextView(this).apply {
-            text = "S:0  |  SWR:1.0"
-            setTextColor(Color.parseColor("#38bdf8"))
-            typeface = Typeface.MONOSPACE
-            textSize = 14f
+        val metreView = OlcekliMetreView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 86
+            ).apply { bottomMargin = 6 }
         }
-        val barS = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
-        val barSwr = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
-        solPanel.addView(lblBar)
-        solPanel.addView(barS)
-        solPanel.addView(barSwr)
+        solPanel.addView(metreView)
 
-        surguEkle(solPanel, "RF", 5, 100, 5, "W") { w -> catGonder(String.format(java.util.Locale.US, "PC%03d;", w), false) }
-        surguEkle(solPanel, "SES", 0, 255, 80, "") { v -> catGonder(String.format(java.util.Locale.US, "AG0%03d;", v), false) }
-        surguEkle(solPanel, "RFG", 0, 255, 255, "") { v -> catGonder(String.format(java.util.Locale.US, "RG0%03d;", v), false) }
-        surguEkle(solPanel, "SQL", 0, 100, 30, "%") { v -> catGonder(String.format(java.util.Locale.US, "SQ0%03d;", v), false) }
-        surguEkle(solPanel, "MIC", 0, 100, 50, "%") { v -> catGonder(String.format(java.util.Locale.US, "MG%03d;", v), false) }
+        surguEkle(solPanel, "RF", 5, 100, 5, "W") { w -> catGonder(String.format(Locale.US, "PC%03d;", w), false) }
+        surguEkle(solPanel, "SES", 0, 255, 80, "") { v -> catGonder(String.format(Locale.US, "AG0%03d;", v), false) }
+        surguEkle(solPanel, "RFG", 0, 255, 255, "") { v -> catGonder(String.format(Locale.US, "RG0%03d;", v), false) }
+        surguEkle(solPanel, "SQL", 0, 100, 30, "%") { v -> catGonder(String.format(Locale.US, "SQ0%03d;", v), false) }
+        surguEkle(solPanel, "MIC", 0, 100, 50, "%") { v -> catGonder(String.format(Locale.US, "MG%03d;", v), false) }
+
+        val rozetSatir = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(4, 6, 4, 2)
+        }
+        val lblChRozet = TextView(this).apply {
+            text = "VFO-A"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#7c3aed"))
+            typeface = Typeface.MONOSPACE
+            textSize = 13f
+            setPadding(12, 4, 12, 4)
+        }
+        val lblShiftRozet = TextView(this).apply {
+            text = "SIMP"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#475569"))
+            typeface = Typeface.MONOSPACE
+            textSize = 12f
+            setPadding(10, 4, 10, 4)
+        }
+// ==================== PARÇA 5 / 6 BİTİŞ ======================
+// ==================== PARÇA 6A / 2 BAŞLANGIÇ ====================
+        val lblTonRozet = TextView(this).apply {
+            text = "TON OFF"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#475569"))
+            typeface = Typeface.MONOSPACE
+            textSize = 12f
+            setPadding(10, 4, 10, 4)
+        }
+        val lblModRozet = TextView(this).apply {
+            text = "FM"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#0284c7"))
+            typeface = Typeface.MONOSPACE
+            textSize = 12f
+            setPadding(12, 4, 12, 4)
+        }
+        rozetSatir.addView(lblChRozet)
+        rozetSatir.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+        rozetSatir.addView(lblShiftRozet)
+        rozetSatir.addView(lblTonRozet)
+        rozetSatir.addView(lblModRozet)
+        solPanel.addView(rozetSatir)
 
         val lblFrekans = TextView(this).apply {
             text = "145.500"
@@ -462,52 +575,70 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         }
         solPanel.addView(lblFrekans)
+
         val adimSatir = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 76
-            ).apply { bottomMargin = 8 }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 74).apply { bottomMargin = 8 }
         }
-        val btnChEksi = android.widget.Button(this).apply {
+        adimSatir.addView(Button(this).apply {
             text = "◀  KANAL -"
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#1e293b"))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = 6 }
             setOnClickListener { thread { catGonder("DN;", false) } }
-        }
-        val btnChArti = android.widget.Button(this).apply {
+        })
+        adimSatir.addView(Button(this).apply {
             text = "KANAL +  ▶"
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#1e293b"))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = 6 }
             setOnClickListener { thread { catGonder("UP;", false) } }
-        }
-        adimSatir.addView(btnChEksi)
-        adimSatir.addView(btnChArti)
+        })
         solPanel.addView(adimSatir)
 
-        val btnPtt = android.widget.Button(this).apply {
+        var moniAcik = false
+        val pttSatir = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 124)
+        }
+        pttSatir.addView(Button(this).apply {
             text = "PTT (MANDAL)"
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#16a34a"))
-            textSize = 22f
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 128)
+            textSize = 20f
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.7f).apply { marginEnd = 6 }
             setOnTouchListener { v, e ->
                 when (e.action) {
-                    android.view.MotionEvent.ACTION_DOWN -> {
+                    MotionEvent.ACTION_DOWN -> {
                         v.setBackgroundColor(Color.parseColor("#dc2626"))
                         thread { catGonder("TX1;", false) }
                     }
-                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         v.setBackgroundColor(Color.parseColor("#16a34a"))
                         thread { catGonder("TX0;", false) }
                     }
                 }
                 true
             }
-        }
-        solPanel.addView(btnPtt)
-
+        })
+        pttSatir.addView(Button(this).apply {
+            text = "MONİ / SQL\nNORMAL"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1e293b"))
+            textSize = 13f
+            setAllCaps(false)
+            setPadding(2, 2, 2, 2)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = 6 }
+            setOnClickListener {
+                moniAcik = !moniAcik
+                text = if (moniAcik) "MONİ / SQL\nAÇIK" else "MONİ / SQL\nNORMAL"
+                setBackgroundColor(Color.parseColor(if (moniAcik) "#d97706" else "#1e293b"))
+                thread { catGonder(if (moniAcik) "SQ0000;" else "SQ0030;", false) }
+            }
+        })
+        solPanel.addView(pttSatir)
+// ==================== PARÇA 6A / 2 BİTİŞ ======================
+// ==================== PARÇA 6B / 2 BAŞLANGIÇ ====================
         var girisTampon = ""
         val modlar = listOf("FM" to "4", "USB" to "2", "LSB" to "1", "C4FM" to "E", "AM" to "5")
         var modIdx = 0
@@ -519,65 +650,55 @@ class MainActivity : AppCompatActivity() {
         var tonIdx = 0
         var scanAktif = false
 
-        fun uzunBasma(btn: android.widget.Button, kisa: () -> Unit, uzun: () -> Unit) {
+        fun uzunBasma(btn: Button, kisa: () -> Unit, uzun: () -> Unit) {
             var tetiklendi = false
-            val r = Runnable {
-                tetiklendi = true
-                uzun()
-            }
+            val r = Runnable { tetiklendi = true; uzun() }
             btn.setOnTouchListener { _, e ->
                 when (e.action) {
-                    android.view.MotionEvent.ACTION_DOWN -> {
-                        tetiklendi = false
-                        ui.postDelayed(r, 650)
-                    }
-                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    MotionEvent.ACTION_DOWN -> { tetiklendi = false; ui.postDelayed(r, 650) }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         ui.removeCallbacks(r)
-                        if (e.action == android.view.MotionEvent.ACTION_UP && !tetiklendi) kisa()
+                        if (e.action == MotionEvent.ACTION_UP && !tetiklendi) kisa()
                     }
                 }
                 true
             }
         }
 
-        val btnGir = android.widget.Button(this).apply {
+        val btnGir = Button(this).apply {
             text = "GİR (MHz -> VFO)"
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#059669"))
             textSize = 18f
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 86
-            ).apply { topMargin = 8 }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 86).apply { topMargin = 8 }
             setOnClickListener {
                 val mhz = girisTampon.trimEnd('.').toDoubleOrNull()
                 if (mhz != null) {
                     val hz = Math.round(mhz * 1_000_000.0)
                     if (hz in 30_000L..470_000_000L) {
-                        lblFrekans.text = String.format(java.util.Locale.US, "%.3f", hz / 1_000_000.0)
-                        thread { catGonder(String.format(java.util.Locale.US, "FA%09d;", hz), false) }
+                        lblFrekans.text = String.format(Locale.US, "%.3f", hz / 1_000_000.0)
+                        thread { catGonder(String.format(Locale.US, "FA%09d;", hz), false) }
                     }
                 }
                 girisTampon = ""
                 text = "GİR (MHz -> VFO)"
             }
         }
-
-        val tusGrid = android.widget.GridLayout(this).apply {
+        val tusGrid = GridLayout(this).apply {
             columnCount = 4
             rowCount = 3
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         }
         listOf("7", "8", "9", "⌫", "4", "5", "6", ".", "1", "2", "3", "0").forEach { t ->
-            tusGrid.addView(android.widget.Button(this).apply {
+            tusGrid.addView(Button(this).apply {
                 text = t
                 textSize = 24f
                 setTextColor(Color.WHITE)
                 setBackgroundColor(Color.parseColor(if (t == "⌫" || t == ".") "#475569" else "#1e293b"))
-                layoutParams = android.widget.GridLayout.LayoutParams().apply {
-                    width = 0
-                    height = 0
-                    columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
-                    rowSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
+                layoutParams = GridLayout.LayoutParams().apply {
+                    width = 0; height = 0
+                    columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                    rowSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
                     setMargins(5, 5, 5, 5)
                 }
                 setOnClickListener {
@@ -589,37 +710,37 @@ class MainActivity : AppCompatActivity() {
         sagPanel.addView(tusGrid)
         sagPanel.addView(btnGir)
 
-        val altAyar = android.widget.GridLayout(this).apply {
+        val altAyar = GridLayout(this).apply {
             columnCount = 3
             rowCount = 2
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 224
-            ).apply { topMargin = 10 }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 224).apply { topMargin = 10 }
         }
-        fun hucre(b: android.widget.Button) {
+        fun hucre(b: Button) {
             b.setTextColor(Color.WHITE)
-            b.textSize = 14f
-            b.layoutParams = android.widget.GridLayout.LayoutParams().apply {
-                width = 0
-                height = 0
-                columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
-                rowSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
+            b.textSize = 13f
+            b.setAllCaps(false)
+            b.setPadding(2, 2, 2, 2)
+            b.includeFontPadding = false
+            b.layoutParams = GridLayout.LayoutParams().apply {
+                width = 0; height = 0
+                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                rowSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
                 setMargins(5, 5, 5, 5)
             }
             altAyar.addView(b)
         }
-
-        val btnMod = android.widget.Button(this).apply {
+        val btnMod = Button(this).apply {
             text = "MOD\nFM"
             setBackgroundColor(Color.parseColor("#1d4ed8"))
             setOnClickListener {
                 modIdx = (modIdx + 1) % modlar.size
                 val (ad, kod) = modlar[modIdx]
                 text = "MOD\n$ad"
+                lblModRozet.text = ad
                 thread { catGonder("MD0$kod;", false) }
             }
         }
-        val btnScan = android.widget.Button(this).apply {
+        val btnScan = Button(this).apply {
             text = "SCAN\nKAPALI"
             setBackgroundColor(Color.parseColor("#0284c7"))
             setOnClickListener {
@@ -629,77 +750,51 @@ class MainActivity : AppCompatActivity() {
                 thread { catGonder(if (scanAktif) "SC1;" else "SC0;", false) }
             }
         }
-        val btnShift = android.widget.Button(this).apply {
-            text = "SHIFT\nSIMP"
-            setBackgroundColor(Color.parseColor("#475569"))
-        }
+        val btnShift = Button(this).apply { text = "SHIFT\nSIMP"; setBackgroundColor(Color.parseColor("#475569")) }
         uzunBasma(
             btnShift,
             kisa = {
                 shiftIdx = (shiftIdx + 1) % shiftler.size
                 val (ad, cmd) = shiftler[shiftIdx]
                 btnShift.text = "SHIFT\n$ad"
+                lblShiftRozet.text = ad
                 thread { catGonder(cmd, false) }
             },
-            uzun = {
-                shiftIdx = 0
-                btnShift.text = "SHIFT\nSIMP"
-                thread { catGonder("OS00;", false) }
-            }
+            uzun = { shiftIdx = 0; btnShift.text = "SHIFT\nSIMP"; lblShiftRozet.text = "SIMP"; thread { catGonder("OS00;", false) } }
         )
-        val btnOffset = android.widget.Button(this).apply {
-            text = "OFFSET\n600k"
-            setBackgroundColor(Color.parseColor("#334155"))
-        }
+        val btnOffset = Button(this).apply { text = "OFFSET\n600k"; setBackgroundColor(Color.parseColor("#334155")) }
         uzunBasma(
             btnOffset,
             kisa = {
                 offsetHz = offsetler[(offsetler.indexOf(offsetHz) + 1) % offsetler.size]
                 btnOffset.text = "OFFSET\n${offsetHz / 1000}k"
-                thread { catGonder(String.format(java.util.Locale.US, "EX092%08d;", offsetHz), false) }
+                thread { catGonder(String.format(Locale.US, "EX092%08d;", offsetHz), false) }
             },
-            uzun = {
-                offsetHz = 0L
-                btnOffset.text = "OFFSET\nOFF"
-                thread { catGonder("EX09200000000;", false) }
-            }
+            uzun = { offsetHz = 0L; btnOffset.text = "OFFSET\nOFF"; thread { catGonder("EX09200000000;", false) } }
         )
-        val btnTon = android.widget.Button(this).apply {
-            text = "TON\nOFF"
-            setBackgroundColor(Color.parseColor("#475569"))
-        }
+        val btnTon = Button(this).apply { text = "TON\nOFF"; setBackgroundColor(Color.parseColor("#475569")) }
         uzunBasma(
             btnTon,
             kisa = {
                 tonIdx = (tonIdx + 1) % tonlar.size
                 val t = tonlar[tonIdx]
                 btnTon.text = "TON\n$t"
-                val cmd = if (t == "OFF") "CT00;" else String.format(java.util.Locale.US, "CT02;CN00%02d;", (tonIdx - 1).coerceAtLeast(0))
+                lblTonRozet.text = if (t == "OFF") "TON OFF" else "TON $t"
+                val cmd = if (t == "OFF") "CT00;" else String.format(Locale.US, "CT02;CN00%02d;", (tonIdx - 1).coerceAtLeast(0))
                 thread { catGonder(cmd, false) }
             },
-            uzun = {
-                tonIdx = 0
-                btnTon.text = "TON\nOFF"
-                thread { catGonder("CT00;", false) }
-            }
+            uzun = { tonIdx = 0; btnTon.text = "TON\nOFF"; lblTonRozet.text = "TON OFF"; thread { catGonder("CT00;", false) } }
         )
-        val btnSwr = android.widget.Button(this).apply {
+        val btnSwr = Button(this).apply {
             text = "5W SWR\nTEST"
             setBackgroundColor(Color.parseColor("#0f766e"))
-            setOnClickListener {
-                lblDurum.text = "ATAS motoru için telsizdeki fiziksel TUNE tuşuna basın"
-            }
+            setOnClickListener { lblDurum.text = "ATAS motoru için telsizdeki fiziksel TUNE tuşuna basın" }
         }
-        hucre(btnMod)
-        hucre(btnScan)
-        hucre(btnShift)
-        hucre(btnOffset)
-        hucre(btnTon)
-        hucre(btnSwr)
+        hucre(btnMod); hucre(btnScan); hucre(btnShift); hucre(btnOffset); hucre(btnTon); hucre(btnSwr)
         sagPanel.addView(altAyar)
 
         lblDurum = TextView(this).apply {
-            text = "Adım 2 hazır: Sol panel aktif (1920x1200)"
+            text = "FT-991A 1920x1200 Yatay Kokpit Hazır"
             setTextColor(Color.parseColor("#38bdf8"))
             typeface = Typeface.MONOSPACE
             textSize = 13f
@@ -710,6 +805,7 @@ class MainActivity : AppCompatActivity() {
 
         thread {
             while (!isFinishing) {
+                val saatStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
                 if (serialPort != null) {
                     val fa = catGonder("FA;", true)
                     val rm5 = catGonder("RM5;", true)
@@ -720,21 +816,23 @@ class MainActivity : AppCompatActivity() {
                     val smHam = sm0.drop(3).take(3).toIntOrNull() ?: 0
                     val swr = swrKalibre(swrHam)
                     ui.post {
+                        lblSaat.text = saatStr
                         if (fa.startsWith("FA") && fa.length >= 11) {
                             fa.substring(2, 11).toLongOrNull()?.let { hz ->
-                                if (hz > 0) lblFrekans.text = String.format(java.util.Locale.US, "%.3f", hz / 1_000_000.0)
+                                if (hz > 0) lblFrekans.text = String.format(Locale.US, "%.3f", hz / 1_000_000.0)
                             }
                         }
-                        barS.progress = ((if (pwrHam > 0) pwrHam else smHam) * 100 / 255).coerceIn(0, 100)
-                        barSwr.progress = (((swr - 1.0) / 4.0) * 100).toInt().coerceIn(0, 100)
-                        lblBar.text = String.format(java.util.Locale.US, "S:%d  |  SWR:%.1f", barS.progress, swr)
+                        metreView.sYuzde = ((if (pwrHam > 0) pwrHam else smHam) * 100 / 255).coerceIn(0, 100)
+                        metreView.swrDeger = swr
+                        metreView.yayinda = pwrHam > 0 || swrHam > 0
+                        metreView.invalidate()
                     }
+                } else {
+                    ui.post { lblSaat.text = saatStr }
                 }
                 Thread.sleep(200)
             }
         }
     }
 }
-
-
-
+// ==================== PARÇA 6B / 2 BİTİŞ ======================
