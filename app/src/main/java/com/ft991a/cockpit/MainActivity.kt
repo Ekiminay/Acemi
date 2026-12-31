@@ -300,6 +300,10 @@ class MainActivity : AppCompatActivity() {
         }
         val sb = SeekBar(this).apply {
             this.max = max - min
+            minimumHeight = 44
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#38bdf8"))
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#f8fafc"))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#1e293b"))
             progress = (bas - min).coerceIn(0, max - min)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -855,4 +859,5 @@ class MainActivity : AppCompatActivity() {
     }
 }
 // ==================== PARÇA 6B / 2 BİTİŞ ======================
+
 
