@@ -1,4 +1,4 @@
-#Fri Jan 01 01:13:32 GMT+03:00 2027
+#Fri Jan 01 01:34:17 GMT+03:00 2027
 base.0=C\:\\Users\\ekimi\\Desktop\\FT991A_Android\\app\\build\\intermediates\\dex\\debug\\mergeExtDexDebug\\classes.dex
 base.1=C\:\\Users\\ekimi\\Desktop\\FT991A_Android\\app\\build\\intermediates\\dex\\debug\\mergeProjectDexDebug\\0\\classes.dex
 base.2=C\:\\Users\\ekimi\\Desktop\\FT991A_Android\\app\\build\\intermediates\\dex\\debug\\mergeProjectDexDebug\\1\\classes.dex

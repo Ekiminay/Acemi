@@ -42,6 +42,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var usbManager: UsbManager
     private var serialPort: UsbSerialPort? = null
     private val ioLock = Any()
+    private var hafizaOnbellek: List<Triple<Int, String, String>> = emptyList()
     private val ui = Handler(Looper.getMainLooper())
 
     private lateinit var lblUsb: TextView
@@ -96,6 +97,28 @@ class MainActivity : AppCompatActivity() {
         baglantiyiKapat()
         unregisterReceiver(usbReceiver)
         super.onDestroy()
+    }
+
+    private fun tamEkranUygula(win: android.view.Window?) {
+        win ?: return
+        win.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= 30) {
+            win.setDecorFitsSystemWindows(false)
+            win.insetsController?.let {
+                it.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+                it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            win.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                )
+        }
     }
 
     private fun tamEkranYap() {
@@ -357,7 +380,205 @@ class MainActivity : AppCompatActivity() {
     }
 // ==================== PARÇA 3 / 6 BİTİŞ ======================
 // ==================== PARÇA 4 / 6 BAŞLANGIÇ ====================
-    private fun hafizaPenceresiAc() {
+    private fun hafizaKaydet(liste: List<Triple<Int, String, String>>) {
+        hafizaOnbellek = liste
+        val ham = liste.joinToString("\n") { (ch, ad, alt) ->
+            "$ch\t${ad.replace("\t", " ").replace("\n", " ")}\t${alt.replace("\t", " ").replace("\n", " ")}"
+        }
+        getSharedPreferences("ft991a_hafiza", Context.MODE_PRIVATE)
+            .edit()
+            .putString("kanallar", ham)
+            .apply()
+    }
+
+    private fun hafizaYukle(): List<Triple<Int, String, String>> {
+        if (hafizaOnbellek.isNotEmpty()) return hafizaOnbellek
+        val ham = getSharedPreferences("ft991a_hafiza", Context.MODE_PRIVATE)
+            .getString("kanallar", "") ?: ""
+        if (ham.isBlank()) return emptyList()
+        val cozulmus = ham.lineSequence().mapNotNull { satir ->
+            val p = satir.split("\t")
+            val ch = p.getOrNull(0)?.toIntOrNull()
+            if (p.size >= 3 && ch != null) Triple(ch, p[1], p[2]) else null
+        }.toList()
+        hafizaOnbellek = cozulmus
+        return cozulmus
+    }
+
+    private fun kanalAyarPenceresiAc(
+        ch: Int,
+        mevcutAd: String,
+        mevcutAlt: String,
+        onKaydedildi: () -> Unit
+    ) {
+        val mhzEs = Regex("""(\d+\.\d+)""").find(mevcutAlt)?.groupValues?.get(1) ?: "145.500"
+        val modEs = Regex("""\[(FM|USB|LSB|C4FM|AM)\b""").find(mevcutAlt)?.groupValues?.get(1) ?: "FM"
+        val shEs = when {
+            mevcutAlt.contains(" +") -> "+"
+            mevcutAlt.contains(" -") -> "-"
+            else -> "SIMP"
+        }
+        val offEs = Regex("""O:(\d+)""").find(mevcutAlt)?.groupValues?.get(1) ?: "600"
+        val tonEs = Regex("""T:([0-9.]+|OFF)""").find(mevcutAlt)?.groupValues?.get(1) ?: "OFF"
+
+        val dialog = Dialog(this)
+        val kaydir = ScrollView(this).apply {
+            setBackgroundColor(Color.parseColor("#0f172a"))
+        }
+        val kap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#0f172a"))
+            setPadding(28, 20, 28, 20)
+            minimumWidth = 780
+        }
+
+        kap.addView(TextView(this).apply {
+            text = String.format(Locale.US, "CH-%02d KANAL AYARLARI", ch)
+            setTextColor(Color.parseColor("#38bdf8"))
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, 0, 10)
+        })
+
+        fun etiket(yazi: String) = TextView(this).apply {
+            text = yazi
+            setTextColor(Color.parseColor("#cbd5e1"))
+            textSize = 13f
+            setPadding(0, 6, 0, 3)
+        }
+
+        val edtAd = android.widget.EditText(this).apply {
+            setText(mevcutAd)
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1e293b"))
+            setPadding(14, 10, 14, 10)
+            isSingleLine = true
+        }
+        val edtMhz = android.widget.EditText(this).apply {
+            setText(mhzEs)
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1e293b"))
+            setPadding(14, 10, 14, 10)
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            isSingleLine = true
+        }
+
+        val modSecenek = arrayOf("FM", "USB", "LSB", "C4FM", "AM")
+        val spnMod = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, modSecenek)
+            setSelection(modSecenek.indexOf(modEs).coerceAtLeast(0))
+            setBackgroundColor(Color.parseColor("#1e293b"))
+        }
+
+        val shSecenek = arrayOf("SIMP", "+", "-")
+        val spnShift = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, shSecenek)
+            setSelection(shSecenek.indexOf(shEs).coerceAtLeast(0))
+            setBackgroundColor(Color.parseColor("#1e293b"))
+        }
+
+        val edtOffsetKhz = android.widget.EditText(this).apply {
+            setText(offEs)
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1e293b"))
+            setPadding(14, 10, 14, 10)
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            isSingleLine = true
+        }
+
+        val tonSecenek = arrayOf("OFF", "67.0", "71.9", "77.0", "82.5", "88.5", "94.8", "100.0", "110.9", "123.0", "141.3", "156.7")
+        val spnTon = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, tonSecenek)
+            setSelection(tonSecenek.indexOf(tonEs).coerceAtLeast(0))
+            setBackgroundColor(Color.parseColor("#1e293b"))
+        }
+
+        kap.addView(etiket("Kanal Adı"))
+        kap.addView(edtAd)
+        kap.addView(etiket("Frekans (MHz)"))
+        kap.addView(edtMhz)
+        kap.addView(etiket("Mod"))
+        kap.addView(spnMod)
+        kap.addView(etiket("Shift (Röle Yönü)"))
+        kap.addView(spnShift)
+        kap.addView(etiket("Offset (kHz)"))
+        kap.addView(edtOffsetKhz)
+        kap.addView(etiket("CTCSS Ton (Hz)"))
+        kap.addView(spnTon)
+
+        val butonSatir = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 16, 0, 4)
+        }
+        butonSatir.addView(Button(this).apply {
+            text = "İPTAL"
+            textSize = 14f
+            setAllCaps(false)
+            setPadding(4, 4, 4, 4)
+            includeFontPadding = false
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#475569"))
+            layoutParams = LinearLayout.LayoutParams(0, 84, 1f).apply { marginEnd = 8 }
+            setOnClickListener { dialog.dismiss() }
+        })
+        butonSatir.addView(Button(this).apply {
+            text = "KAYDET VE UYGULA"
+            textSize = 14f
+            setAllCaps(false)
+            setPadding(4, 4, 4, 4)
+            includeFontPadding = false
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#059669"))
+            layoutParams = LinearLayout.LayoutParams(0, 84, 1.4f).apply { marginStart = 8 }
+            setOnClickListener {
+                val yeniAd = edtAd.text.toString().trim().ifEmpty { String.format(Locale.US, "CH-%02d", ch) }
+                val mhz = edtMhz.text.toString().trim().replace(',', '.').toDoubleOrNull()
+                if (mhz == null || mhz < 0.03 || mhz > 470.0) {
+                    lblDurum.text = "Geçersiz frekans (0.030 - 470.000 MHz)"
+                    return@setOnClickListener
+                }
+                val hz = Math.round(mhz * 1_000_000.0)
+                val secMod = spnMod.selectedItem.toString()
+                val secSh = spnShift.selectedItem.toString()
+                val offKhz = edtOffsetKhz.text.toString().trim().toLongOrNull()?.coerceIn(0L, 99_999L) ?: 0L
+                val offHz = offKhz * 1_000L
+                val secTon = spnTon.selectedItem.toString()
+                val tonIdx = tonSecenek.indexOf(secTon)
+                val tonEtiket = if (secTon != "OFF") " T:$secTon" else ""
+                val offEtiket = if (secSh != "SIMP" && offKhz > 0L) " O:$offKhz" else ""
+                val yeniAlt = String.format(Locale.US, "%.3f [%s %s%s%s]", hz / 1_000_000.0, secMod, secSh, offEtiket, tonEtiket)
+
+                val guncelListe = hafizaYukle().toMutableList()
+                val idx = guncelListe.indexOfFirst { it.first == ch }
+                val kayit = Triple(ch, yeniAd, yeniAlt)
+                if (idx >= 0) guncelListe[idx] = kayit else guncelListe.add(kayit)
+                guncelListe.sortBy { it.first }
+                hafizaKaydet(guncelListe)
+
+                val modKod = mapOf("LSB" to "1", "USB" to "2", "FM" to "4", "AM" to "5", "C4FM" to "E")[secMod] ?: "4"
+                val shCmd = when (secSh) {
+                    "+" -> "OS01;"
+                    "-" -> "OS02;"
+                    else -> "OS00;"
+                }
+                val tonCmd = if (secTon == "OFF") "CT00;" else String.format(Locale.US, "CT02;CN00%02d;", (tonIdx - 1).coerceAtLeast(0))
+                thread {
+                    catGonder(String.format(Locale.US, "FA%09d;MD0%s;%sEX092%08d;%s", hz, modKod, shCmd, offHz, tonCmd), false)
+                }
+                lblDurum.text = String.format(Locale.US, "CH-%02d kaydedildi: %s (%s)", ch, yeniAd, yeniAlt)
+                dialog.dismiss()
+                onKaydedildi()
+            }
+        })
+        kap.addView(butonSatir)
+        kaydir.addView(kap)
+        dialog.setContentView(kaydir)
+        dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        dialog.show()
+        tamEkranUygula(dialog.window)
+        dialog.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+    }
+    private fun hafizaPenceresiAc(zorlaOku: Boolean = false) {
         val dialog = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         val kap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -371,19 +592,31 @@ class MainActivity : AppCompatActivity() {
             setPadding(14, 10, 14, 10)
         }
         val tvBaslik = TextView(this).apply {
-            text = "FT-991A HAFIZA KANALLARI (MT001-MT117)"
+            text = "FT-991A HAFIZA KANALLARI"
             setTextColor(Color.WHITE)
-            textSize = 16f
+            textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
+        val btnYenile = Button(this).apply {
+            text = "↻ YENİLE"
+            setAllCaps(false)
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#0284c7"))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = 8 }
+        }
         val btnKapat = Button(this).apply {
             text = "GERİ DÖN"
+            setAllCaps(false)
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#dc2626"))
             setOnClickListener { dialog.dismiss() }
         }
         baslik.addView(tvBaslik)
+        baslik.addView(btnYenile)
         baslik.addView(btnKapat)
         kap.addView(baslik)
 
@@ -398,72 +631,129 @@ class MainActivity : AppCompatActivity() {
         dialog.setContentView(kap)
         dialog.show()
 
-        thread {
-            val modHarita = mapOf(
-                '1' to "LSB", '2' to "USB", '3' to "CW", '4' to "FM", '5' to "AM",
-                '6' to "RTTY-L", '7' to "CW-R", '8' to "DATA-L", '9' to "RTTY-U",
-                'A' to "DATA-FM", 'B' to "FM-N", 'C' to "DATA-U", 'D' to "AM-N", 'E' to "C4FM"
-            )
-            val shiftHarita = mapOf('0' to "SIMP", '1' to "+", '2' to "-")
-            val esnekDesen = Regex("MT(\\d{3})(\\d{9})(.*)")
-            val liste = mutableListOf<Triple<Int, String, String>>()
-
-            if (serialPort != null) {
-                for (ch in 1..117) {
-                    val mt = catGonder(String.format(Locale.US, "MT%03d;", ch), true).trim().trimEnd(';')
-                    if (!mt.contains("MT") || mt.contains("?")) continue
-                    val m = esnekDesen.find(mt) ?: continue
-                    val hz = m.groupValues[2].toLongOrNull() ?: continue
-                    if (hz <= 0L) continue
-                    val kuyruk = m.groupValues[3]
-                    val modChar = kuyruk.getOrNull(7) ?: '4'
-                    val shChar = kuyruk.getOrNull(12) ?: '0'
-                    val mod = modHarita[modChar] ?: "FM"
-                    val sh = shiftHarita[shChar] ?: "SIMP"
-                    val etiketHam = if (kuyruk.length > 14) kuyruk.substring(14).trim() else ""
-                    val ad = etiketHam.ifEmpty { String.format(Locale.US, "CH-%02d", ch) }
-                    val alt = String.format(Locale.US, "%.3f [%s %s]", hz / 1_000_000.0, mod, sh)
-                    liste.add(Triple(ch, ad, alt))
+        fun listeyiCiz(liste: List<Triple<Int, String, String>>, kaynakEtiket: String) {
+            izgara.removeAllViews()
+            tvBaslik.text = "HAFIZA (${liste.size} kanal - $kaynakEtiket) • Uzun bas / ⚙: Ayar"
+            liste.forEach { (ch, ad, alt) ->
+                val kart = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setBackgroundColor(Color.parseColor("#1e293b"))
+                    layoutParams = GridLayout.LayoutParams().apply {
+                        width = 445
+                        height = 110
+                        setMargins(6, 6, 6, 6)
+                    }
                 }
+                val secBtn = Button(this).apply {
+                    text = String.format(Locale.US, "CH-%02d  %s\n%s", ch, ad.take(11), alt)
+                    textSize = 12f
+                    setAllCaps(false)
+                    setTextColor(Color.WHITE)
+                    setBackgroundColor(Color.TRANSPARENT)
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                    setOnClickListener {
+                        val mhz = Regex("""(\d+\.\d+)""").find(alt)?.groupValues?.get(1)?.toDoubleOrNull()
+                        val modEs = Regex("""\[(FM|USB|LSB|C4FM|AM)\b""").find(alt)?.groupValues?.get(1) ?: "FM"
+                        val modKod = mapOf("LSB" to "1", "USB" to "2", "FM" to "4", "AM" to "5", "C4FM" to "E")[modEs] ?: "4"
+                        val shCmd = when {
+                            alt.contains(" +]") -> "OS01;"
+                            alt.contains(" -]") -> "OS02;"
+                            else -> "OS00;"
+                        }
+                        thread {
+                            if (mhz != null) {
+                                val hz = Math.round(mhz * 1_000_000.0)
+                                catGonder(String.format(Locale.US, "FA%09d;MD0%s;%s", hz, modKod, shCmd), false)
+                            } else {
+                                catGonder(String.format(Locale.US, "MC%03d;", ch), false)
+                            }
+                        }
+                        lblDurum.text = String.format(Locale.US, "CH-%02d (yerel liste): %s (%s)", ch, ad, alt)
+                        dialog.dismiss()
+                    }
+                    setOnLongClickListener {
+                        kanalAyarPenceresiAc(ch, ad, alt) {
+                            listeyiCiz(hafizaYukle(), "kayıtlı")
+                        }
+                        true
+                    }
+                }
+                val ayarBtn = Button(this).apply {
+                    text = "⚙"
+                    textSize = 16f
+                    setTextColor(Color.parseColor("#38bdf8"))
+                    setBackgroundColor(Color.parseColor("#0f172a"))
+                    layoutParams = LinearLayout.LayoutParams(68, LinearLayout.LayoutParams.MATCH_PARENT)
+                    setOnClickListener {
+                        kanalAyarPenceresiAc(ch, ad, alt) {
+                            listeyiCiz(hafizaYukle(), "kayıtlı")
+                        }
+                    }
+                }
+                kart.addView(secBtn)
+                kart.addView(ayarBtn)
+                izgara.addView(kart)
             }
+        }
 
-            if (liste.isEmpty()) {
-                liste.addAll(
-                    listOf(
-                        Triple(1, "2M ÇAĞRI", "145.500 [FM SIMP]"),
-                        Triple(2, "70CM ÇAĞRI", "433.500 [FM SIMP]"),
-                        Triple(3, "ANKARA R1", "145.625 [FM -]"),
-                        Triple(4, "ANKARA R3", "145.675 [FM -]")
-                    )
+        fun telsizdenTara() {
+            tvBaslik.text = "Telsizden hafıza okunuyor (MT001-MT117)..."
+            thread {
+                val modHarita = mapOf(
+                    '1' to "LSB", '2' to "USB", '3' to "CW", '4' to "FM", '5' to "AM",
+                    '6' to "RTTY-L", '7' to "CW-R", '8' to "DATA-L", '9' to "RTTY-U",
+                    'A' to "DATA-FM", 'B' to "FM-N", 'C' to "DATA-U", 'D' to "AM-N", 'E' to "C4FM"
                 )
-            }
+                val shiftHarita = mapOf('0' to "SIMP", '1' to "+", '2' to "-")
+                val esnekDesen = Regex("MT(\\d{3})(\\d{9})(.*)")
+                val okunan = mutableListOf<Triple<Int, String, String>>()
 
-            ui.post {
-                tvBaslik.text = "HAFIZA KANALLARI (${liste.size} kanal)"
-                liste.forEach { (ch, ad, alt) ->
-                    izgara.addView(Button(this).apply {
-                        text = String.format(Locale.US, "CH-%02d  %s\n%s", ch, ad.take(12), alt)
-                        textSize = 12f
-                        setAllCaps(false)
-                        setTextColor(Color.WHITE)
-                        setBackgroundColor(Color.parseColor("#1e293b"))
-                        layoutParams = GridLayout.LayoutParams().apply {
-                            width = 445
-                            height = 110
-                            setMargins(6, 6, 6, 6)
-                        }
-                        setOnClickListener {
-                            thread { catGonder(String.format(Locale.US, "MC%03d;", ch), false) }
-                            lblDurum.text = String.format(Locale.US, "CH-%02d seçildi: %s (%s)", ch, ad, alt)
-                            dialog.dismiss()
-                        }
-                    })
+                if (serialPort != null) {
+                    for (ch in 1..117) {
+                        val mt = catGonder(String.format(Locale.US, "MT%03d;", ch), true).trim().trimEnd(';')
+                        if (!mt.contains("MT") || mt.contains("?")) continue
+                        val m = esnekDesen.find(mt) ?: continue
+                        val hz = m.groupValues[2].toLongOrNull() ?: continue
+                        if (hz <= 0L) continue
+                        val kuyruk = m.groupValues[3]
+                        val mod = modHarita[kuyruk.getOrNull(7) ?: '4'] ?: "FM"
+                        val sh = shiftHarita[kuyruk.getOrNull(12) ?: '0'] ?: "SIMP"
+                        val etiketHam = if (kuyruk.length > 14) kuyruk.substring(14).trim() else ""
+                        val ad = etiketHam.ifEmpty { String.format(Locale.US, "CH-%02d", ch) }
+                        val alt = String.format(Locale.US, "%.3f [%s %s]", hz / 1_000_000.0, mod, sh)
+                        okunan.add(Triple(ch, ad, alt))
+                    }
+                }
+
+                if (okunan.isNotEmpty()) {
+                    hafizaKaydet(okunan)
+                    ui.post { listeyiCiz(okunan, "kayıtlı") }
+                } else {
+                    val mevcut = hafizaYukle()
+                    val gosterilecek = mevcut.ifEmpty {
+                        listOf(
+                            Triple(1, "2M ÇAĞRI", "145.500 [FM SIMP]"),
+                            Triple(2, "70CM ÇAĞRI", "433.500 [FM SIMP]"),
+                            Triple(3, "ANKARA R1", "145.625 [FM -]"),
+                            Triple(4, "ANKARA R3", "145.675 [FM -]")
+                        )
+                    }
+                    if (mevcut.isEmpty()) hafizaKaydet(gosterilecek)
+                    ui.post { listeyiCiz(gosterilecek, "kayıtlı") }
                 }
             }
         }
+
+        btnYenile.setOnClickListener { telsizdenTara() }
+
+        val kayitli = hafizaYukle()
+        if (!zorlaOku && kayitli.isNotEmpty()) {
+            listeyiCiz(kayitli, "kayıtlı")
+        } else {
+            telsizdenTara()
+        }
     }
-// ==================== PARÇA 4 / 6 BİTİŞ ======================
-// ==================== PARÇA 5 / 6 BAŞLANGIÇ ====================
     private fun iskeletOlustur() {
         val kok = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1016,6 +1306,11 @@ class MainActivity : AppCompatActivity() {
     }
 }
 // ==================== PARÇA 6B / 2 BİTİŞ ======================
+
+
+
+
+
 
 
 
