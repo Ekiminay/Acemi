@@ -192,14 +192,14 @@ class MainActivity : AppCompatActivity() {
                 p.write(temiz.toByteArray(Charsets.US_ASCII), 250)
                 if (!yanitBekle) return "OK"
                 val sb = StringBuilder()
-                val tek = ByteArray(1)
-                val bitis = System.currentTimeMillis() + 250
+                val buf = ByteArray(64)
+                val bitis = System.currentTimeMillis() + 90
                 while (System.currentTimeMillis() < bitis) {
-                    val n = p.read(tek, 60)
+                    val n = p.read(buf, 20)
                     if (n > 0) {
-                        val c = tek[0].toInt().toChar()
-                        sb.append(c)
-                        if (c == ';') break
+                        val parca = String(buf, 0, n, Charsets.US_ASCII)
+                        sb.append(parca)
+                        if (parca.contains(';')) break
                     }
                 }
                 sb.toString().trim()
@@ -310,7 +310,7 @@ class MainActivity : AppCompatActivity() {
                 override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
                     val v = p + min
                     tvVal.text = "$v$birim"
-                    if (fromUser) thread { onDegis(v) }
+                    if (fromUser) { val simdi = System.currentTimeMillis(); if (simdi - (tag as? Long ?: 0L) >= 60L || p == 0 || p == max) { tag = simdi; thread { onDegis(v) } } }
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
@@ -853,11 +853,12 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     ui.post { lblSaat.text = saatStr }
                 }
-                Thread.sleep(200)
+                Thread.sleep(120)
             }
         }
     }
 }
 // ==================== PARÇA 6B / 2 BİTİŞ ======================
+
 
 
