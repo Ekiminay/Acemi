@@ -444,48 +444,49 @@ class MainActivity : AppCompatActivity() {
             textSize = 22f
             typeface = Typeface.DEFAULT_BOLD
         })
+        fun ustTusOlcu(solBosluk: Int = 10) = LinearLayout.LayoutParams(195, 56).apply {
+            marginStart = solBosluk
+        }
         lblUsb = TextView(this).apply {
             text = "USB YOK"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#475569"))
-            setPadding(18, 8, 18, 8)
+            layoutParams = ustTusOlcu(6)
             setOnClickListener { usbTaraVeBaglan() }
         }
         ust.addView(lblUsb)
         lblAtas = TextView(this).apply {
             text = "ATAS ?"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#475569"))
-            setPadding(18, 8, 18, 8)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = 12 }
+            layoutParams = ustTusOlcu()
         }
         ust.addView(lblAtas)
-        ust.addView(Button(this).apply {
+        ust.addView(TextView(this).apply {
             text = "HAFIZA (CH)"
             textSize = 13f
-            setAllCaps(false)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#6d28d9"))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = 12 }
+            layoutParams = ustTusOlcu()
             setOnClickListener { hafizaPenceresiAc() }
         })
         var hafizaModu = true
-        val btnVfoMem = Button(this).apply {
+        val btnVfoMem = TextView(this).apply {
             text = "HAFIZA (MEM)"
             textSize = 13f
-            setAllCaps(false)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#059669"))
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = 12 }
+            layoutParams = ustTusOlcu()
             setOnClickListener {
                 hafizaModu = !hafizaModu
                 text = if (hafizaModu) "HAFIZA (MEM)" else "SERBEST (VFO)"
@@ -859,6 +860,7 @@ class MainActivity : AppCompatActivity() {
     }
 }
 // ==================== PARÇA 6B / 2 BİTİŞ ======================
+
 
 
 
