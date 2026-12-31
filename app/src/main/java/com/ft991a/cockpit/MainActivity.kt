@@ -1,4 +1,4 @@
-// ==================== PARÇA 1 / 3 BAŞLANGIÇ ====================
+﻿// ==================== PARÇA 1 / 3 BAŞLANGIÇ ====================
 package com.ft991a.cockpit
 
 import android.app.PendingIntent
@@ -198,6 +198,62 @@ class MainActivity : AppCompatActivity() {
     }
 // ==================== PARÇA 2 / 3 BİTİŞ ======================
 // ==================== PARÇA 3 / 3 BAŞLANGIÇ ====================
+    private fun swrKalibre(ham: Int): Double = when {
+        ham <= 64 -> 1.0 + (ham / 64.0) * 0.5
+        ham <= 128 -> 1.5 + ((ham - 64) / 64.0) * 0.5
+        ham <= 192 -> 2.0 + ((ham - 128) / 64.0) * 1.0
+        else -> 3.0 + ((ham - 192) / 63.0) * 2.0
+    }
+
+    private fun surguEkle(
+        kap: LinearLayout,
+        etiket: String,
+        min: Int,
+        max: Int,
+        bas: Int,
+        birim: String,
+        onDegis: (Int) -> Unit
+    ) {
+        val satir = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(4, 2, 4, 2)
+        }
+        val tvAd = TextView(this).apply {
+            text = etiket
+            setTextColor(Color.parseColor("#38bdf8"))
+            typeface = Typeface.MONOSPACE
+            textSize = 13f
+            width = 96
+        }
+        val tvVal = TextView(this).apply {
+            text = "$bas$birim"
+            setTextColor(Color.WHITE)
+            typeface = Typeface.MONOSPACE
+            textSize = 13f
+            gravity = Gravity.END
+            width = 110
+        }
+        val sb = android.widget.SeekBar(this).apply {
+            this.max = max - min
+            progress = (bas - min).coerceIn(0, max - min)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
+                    val v = p + min
+                    tvVal.text = "$v$birim"
+                    if (fromUser) thread { onDegis(v) }
+                }
+                override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
+                override fun onStopTrackingTouch(s: android.widget.SeekBar?) {}
+            })
+        }
+        satir.addView(tvAd)
+        satir.addView(sb)
+        satir.addView(tvVal)
+        kap.addView(satir)
+    }
+
     private fun iskeletOlustur() {
         val kok = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -264,16 +320,90 @@ class MainActivity : AppCompatActivity() {
         govde.addView(sagPanel)
         kok.addView(govde)
 
+        val lblBar = TextView(this).apply {
+            text = "S:0  |  SWR:1.0"
+            setTextColor(Color.parseColor("#38bdf8"))
+            typeface = Typeface.MONOSPACE
+            textSize = 14f
+        }
+        val barS = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
+        val barSwr = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
+        solPanel.addView(lblBar)
+        solPanel.addView(barS)
+        solPanel.addView(barSwr)
+
+        surguEkle(solPanel, "RF", 5, 100, 5, "W") { w -> catGonder(String.format(java.util.Locale.US, "PC%03d;", w), false) }
+        surguEkle(solPanel, "SES", 0, 255, 80, "") { v -> catGonder(String.format(java.util.Locale.US, "AG0%03d;", v), false) }
+        surguEkle(solPanel, "RFG", 0, 255, 255, "") { v -> catGonder(String.format(java.util.Locale.US, "RG0%03d;", v), false) }
+        surguEkle(solPanel, "SQL", 0, 100, 30, "%") { v -> catGonder(String.format(java.util.Locale.US, "SQ0%03d;", v), false) }
+        surguEkle(solPanel, "MIC", 0, 100, 50, "%") { v -> catGonder(String.format(java.util.Locale.US, "MG%03d;", v), false) }
+
+        val lblFrekans = TextView(this).apply {
+            text = "145.500"
+            setTextColor(Color.parseColor("#cbd5e1"))
+            textSize = 72f
+            typeface = Typeface.MONOSPACE
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        solPanel.addView(lblFrekans)
+
+        val btnPtt = android.widget.Button(this).apply {
+            text = "PTT (MANDAL)"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#16a34a"))
+            textSize = 22f
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 128)
+            setOnTouchListener { v, e ->
+                when (e.action) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        v.setBackgroundColor(Color.parseColor("#dc2626"))
+                        thread { catGonder("TX1;", false) }
+                    }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                        v.setBackgroundColor(Color.parseColor("#16a34a"))
+                        thread { catGonder("TX0;", false) }
+                    }
+                }
+                true
+            }
+        }
+        solPanel.addView(btnPtt)
+
         lblDurum = TextView(this).apply {
-            text = "Adım 1 hazır: 1920x1200 yatay iskelet"
+            text = "Adım 2 hazır: Sol panel aktif (1920x1200)"
             setTextColor(Color.parseColor("#38bdf8"))
             typeface = Typeface.MONOSPACE
             textSize = 13f
             setPadding(4, 10, 4, 0)
         }
         kok.addView(lblDurum)
-
         setContentView(kok)
+
+        thread {
+            while (!isFinishing) {
+                if (serialPort != null) {
+                    val fa = catGonder("FA;", true)
+                    val rm5 = catGonder("RM5;", true)
+                    val rm6 = catGonder("RM6;", true)
+                    val sm0 = catGonder("SM0;", true)
+                    val pwrHam = rm5.drop(3).take(3).toIntOrNull() ?: 0
+                    val swrHam = rm6.drop(3).take(3).toIntOrNull() ?: 0
+                    val smHam = sm0.drop(3).take(3).toIntOrNull() ?: 0
+                    val swr = swrKalibre(swrHam)
+                    ui.post {
+                        if (fa.startsWith("FA") && fa.length >= 11) {
+                            fa.substring(2, 11).toLongOrNull()?.let { hz ->
+                                if (hz > 0) lblFrekans.text = String.format(java.util.Locale.US, "%.3f", hz / 1_000_000.0)
+                            }
+                        }
+                        barS.progress = ((if (pwrHam > 0) pwrHam else smHam) * 100 / 255).coerceIn(0, 100)
+                        barSwr.progress = (((swr - 1.0) / 4.0) * 100).toInt().coerceIn(0, 100)
+                        lblBar.text = String.format(java.util.Locale.US, "S:%d  |  SWR:%.1f", barS.progress, swr)
+                    }
+                }
+                Thread.sleep(200)
+            }
+        }
     }
 }
-// ==================== PARÇA 3 / 3 BİTİŞ ======================
