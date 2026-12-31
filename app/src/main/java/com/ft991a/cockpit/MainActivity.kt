@@ -1,4 +1,4 @@
-// ==================== PARÇA 1 / 6 BAŞLANGIÇ ====================
+﻿// ==================== PARÇA 1 / 6 BAŞLANGIÇ ====================
 package com.ft991a.cockpit
 
 import android.app.Dialog
@@ -471,6 +471,25 @@ class MainActivity : AppCompatActivity() {
             ).apply { marginStart = 12 }
             setOnClickListener { hafizaPenceresiAc() }
         })
+        var hafizaModu = true
+        val btnVfoMem = Button(this).apply {
+            text = "HAFIZA (MEM)"
+            textSize = 13f
+            setAllCaps(false)
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#059669"))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = 12 }
+            setOnClickListener {
+                hafizaModu = !hafizaModu
+                text = if (hafizaModu) "HAFIZA (MEM)" else "SERBEST (VFO)"
+                setBackgroundColor(Color.parseColor(if (hafizaModu) "#059669" else "#d97706"))
+                thread { catGonder("VM;", false) }
+            }
+        }
+        ust.addView(btnVfoMem)
         ust.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
         lblSaat = TextView(this).apply {
             text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
@@ -836,3 +855,4 @@ class MainActivity : AppCompatActivity() {
     }
 }
 // ==================== PARÇA 6B / 2 BİTİŞ ======================
+
