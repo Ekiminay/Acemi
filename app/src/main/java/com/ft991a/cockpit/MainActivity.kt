@@ -370,6 +370,196 @@ class MainActivity : AppCompatActivity() {
         }
         solPanel.addView(btnPtt)
 
+        var girisTampon = ""
+        val modlar = listOf("FM" to "4", "USB" to "2", "LSB" to "1", "C4FM" to "E", "AM" to "5")
+        var modIdx = 0
+        val shiftler = listOf("SIMP" to "OS00;", "+" to "OS01;", "-" to "OS02;")
+        var shiftIdx = 0
+        val offsetler = listOf(100_000L, 600_000L, 1_600_000L, 5_000_000L, 7_600_000L)
+        var offsetHz = 600_000L
+        val tonlar = listOf("OFF", "67.0", "71.9", "77.0", "82.5", "88.5", "94.8", "100.0", "110.9", "123.0", "141.3", "156.7")
+        var tonIdx = 0
+        var scanAktif = false
+
+        fun uzunBasma(btn: android.widget.Button, kisa: () -> Unit, uzun: () -> Unit) {
+            var tetiklendi = false
+            val r = Runnable {
+                tetiklendi = true
+                uzun()
+            }
+            btn.setOnTouchListener { _, e ->
+                when (e.action) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        tetiklendi = false
+                        ui.postDelayed(r, 650)
+                    }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                        ui.removeCallbacks(r)
+                        if (e.action == android.view.MotionEvent.ACTION_UP && !tetiklendi) kisa()
+                    }
+                }
+                true
+            }
+        }
+
+        val btnGir = android.widget.Button(this).apply {
+            text = "GİR (MHz -> VFO)"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#059669"))
+            textSize = 18f
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 86
+            ).apply { topMargin = 8 }
+            setOnClickListener {
+                val mhz = girisTampon.trimEnd('.').toDoubleOrNull()
+                if (mhz != null) {
+                    val hz = Math.round(mhz * 1_000_000.0)
+                    if (hz in 30_000L..470_000_000L) {
+                        lblFrekans.text = String.format(java.util.Locale.US, "%.3f", hz / 1_000_000.0)
+                        thread { catGonder(String.format(java.util.Locale.US, "FA%09d;", hz), false) }
+                    }
+                }
+                girisTampon = ""
+                text = "GİR (MHz -> VFO)"
+            }
+        }
+
+        val tusGrid = android.widget.GridLayout(this).apply {
+            columnCount = 4
+            rowCount = 3
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        listOf("7", "8", "9", "⌫", "4", "5", "6", ".", "1", "2", "3", "0").forEach { t ->
+            tusGrid.addView(android.widget.Button(this).apply {
+                text = t
+                textSize = 24f
+                setTextColor(Color.WHITE)
+                setBackgroundColor(Color.parseColor(if (t == "⌫" || t == ".") "#475569" else "#1e293b"))
+                layoutParams = android.widget.GridLayout.LayoutParams().apply {
+                    width = 0
+                    height = 0
+                    columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
+                    rowSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
+                    setMargins(5, 5, 5, 5)
+                }
+                setOnClickListener {
+                    girisTampon = if (t == "⌫") girisTampon.dropLast(1) else girisTampon + t
+                    btnGir.text = if (girisTampon.isEmpty()) "GİR (MHz -> VFO)" else "GİR: $girisTampon MHz"
+                }
+            })
+        }
+        sagPanel.addView(tusGrid)
+        sagPanel.addView(btnGir)
+
+        val altAyar = android.widget.GridLayout(this).apply {
+            columnCount = 3
+            rowCount = 2
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 190
+            ).apply { topMargin = 10 }
+        }
+        fun hucre(b: android.widget.Button) {
+            b.setTextColor(Color.WHITE)
+            b.textSize = 14f
+            b.layoutParams = android.widget.GridLayout.LayoutParams().apply {
+                width = 0
+                height = 0
+                columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
+                rowSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
+                setMargins(5, 5, 5, 5)
+            }
+            altAyar.addView(b)
+        }
+
+        val btnMod = android.widget.Button(this).apply {
+            text = "MOD\nFM"
+            setBackgroundColor(Color.parseColor("#1d4ed8"))
+            setOnClickListener {
+                modIdx = (modIdx + 1) % modlar.size
+                val (ad, kod) = modlar[modIdx]
+                text = "MOD\n$ad"
+                thread { catGonder("MD0$kod;", false) }
+            }
+        }
+        val btnScan = android.widget.Button(this).apply {
+            text = "SCAN\nKAPALI"
+            setBackgroundColor(Color.parseColor("#0284c7"))
+            setOnClickListener {
+                scanAktif = !scanAktif
+                text = if (scanAktif) "SCAN\nAÇIK" else "SCAN\nKAPALI"
+                setBackgroundColor(Color.parseColor(if (scanAktif) "#dc2626" else "#0284c7"))
+                thread { catGonder(if (scanAktif) "SC1;" else "SC0;", false) }
+            }
+        }
+        val btnShift = android.widget.Button(this).apply {
+            text = "SHIFT\nSIMP"
+            setBackgroundColor(Color.parseColor("#475569"))
+        }
+        uzunBasma(
+            btnShift,
+            kisa = {
+                shiftIdx = (shiftIdx + 1) % shiftler.size
+                val (ad, cmd) = shiftler[shiftIdx]
+                btnShift.text = "SHIFT\n$ad"
+                thread { catGonder(cmd, false) }
+            },
+            uzun = {
+                shiftIdx = 0
+                btnShift.text = "SHIFT\nSIMP"
+                thread { catGonder("OS00;", false) }
+            }
+        )
+        val btnOffset = android.widget.Button(this).apply {
+            text = "OFFSET\n600k"
+            setBackgroundColor(Color.parseColor("#334155"))
+        }
+        uzunBasma(
+            btnOffset,
+            kisa = {
+                offsetHz = offsetler[(offsetler.indexOf(offsetHz) + 1) % offsetler.size]
+                btnOffset.text = "OFFSET\n${offsetHz / 1000}k"
+                thread { catGonder(String.format(java.util.Locale.US, "EX092%08d;", offsetHz), false) }
+            },
+            uzun = {
+                offsetHz = 0L
+                btnOffset.text = "OFFSET\nOFF"
+                thread { catGonder("EX09200000000;", false) }
+            }
+        )
+        val btnTon = android.widget.Button(this).apply {
+            text = "TON\nOFF"
+            setBackgroundColor(Color.parseColor("#475569"))
+        }
+        uzunBasma(
+            btnTon,
+            kisa = {
+                tonIdx = (tonIdx + 1) % tonlar.size
+                val t = tonlar[tonIdx]
+                btnTon.text = "TON\n$t"
+                val cmd = if (t == "OFF") "CT00;" else String.format(java.util.Locale.US, "CT02;CN00%02d;", (tonIdx - 1).coerceAtLeast(0))
+                thread { catGonder(cmd, false) }
+            },
+            uzun = {
+                tonIdx = 0
+                btnTon.text = "TON\nOFF"
+                thread { catGonder("CT00;", false) }
+            }
+        )
+        val btnSwr = android.widget.Button(this).apply {
+            text = "5W SWR\nTEST"
+            setBackgroundColor(Color.parseColor("#0f766e"))
+            setOnClickListener {
+                lblDurum.text = "ATAS motoru için telsizdeki fiziksel TUNE tuşuna basın"
+            }
+        }
+        hucre(btnMod)
+        hucre(btnScan)
+        hucre(btnShift)
+        hucre(btnOffset)
+        hucre(btnTon)
+        hucre(btnSwr)
+        sagPanel.addView(altAyar)
+
         lblDurum = TextView(this).apply {
             text = "Adım 2 hazır: Sol panel aktif (1920x1200)"
             setTextColor(Color.parseColor("#38bdf8"))
@@ -407,3 +597,4 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
+
