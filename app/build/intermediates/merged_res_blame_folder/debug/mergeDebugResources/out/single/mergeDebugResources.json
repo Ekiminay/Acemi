@@ -1,0 +1,6 @@
+[
+    {
+        "merged": "com.ft991a.cockpit.app-debug-23:/xml_device_filter.xml.flat",
+        "source": "com.ft991a.cockpit.app-main-25:/xml/device_filter.xml"
+    }
+]

@@ -178,7 +178,7 @@ class MainActivity : AppCompatActivity() {
             serialPort = null
         }
         ui.post {
-            lblUsb.text = "USB YOK"
+            lblUsb.text = "USB BAĞLAN"
             lblUsb.setBackgroundColor(Color.parseColor("#475569"))
         }
     }
@@ -219,12 +219,12 @@ class MainActivity : AppCompatActivity() {
         private val barPaint = Paint()
         private val yaziPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            typeface = Typeface.create("calibri", Typeface.BOLD)
             textSize = 22f
         }
         private val etiketPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#38bdf8")
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            typeface = Typeface.create("calibri", Typeface.BOLD)
             textSize = 22f
         }
 
@@ -298,13 +298,47 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.END
             width = 110
         }
+        val arkaIz = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = 0f
+            setColor(Color.parseColor("#1a2232"))
+            setStroke(1, Color.parseColor("#293548"))
+            setSize(0, 22)
+        }
+        val rayKatman = android.graphics.drawable.LayerDrawable(arrayOf(arkaIz, arkaIz)).apply {
+            setId(0, android.R.id.background)
+            setId(1, android.R.id.progress)
+            setLayerHeight(0, 22)
+            setLayerHeight(1, 22)
+            setLayerGravity(0, Gravity.CENTER_VERTICAL)
+            setLayerGravity(1, Gravity.CENTER_VERTICAL)
+        }
+        val faderGovde = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = 1f
+            setSize(38, 30)
+            setColor(Color.parseColor("#182130"))
+            setStroke(2, Color.parseColor("#94a3b8"))
+        }
+        val ortaCizgi = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            setSize(3, 22)
+            setColor(Color.parseColor("#cbd5e1"))
+        }
+        val modernTutamac = android.graphics.drawable.LayerDrawable(arrayOf(faderGovde, ortaCizgi)).apply {
+            setLayerGravity(1, Gravity.CENTER)
+            setLayerWidth(1, 3)
+            setLayerHeight(1, 22)
+        }
         val sb = SeekBar(this).apply {
             this.max = max - min
-            minimumHeight = 44
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#38bdf8"))
-            thumbTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#f8fafc"))
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#1e293b"))
             progress = (bas - min).coerceIn(0, max - min)
+            minimumHeight = 40
+            splitTrack = false
+            progressDrawable = rayKatman
+            thumb = modernTutamac
+            thumbOffset = 19
+            setPadding(20, 4, 20, 4)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
@@ -453,7 +487,7 @@ class MainActivity : AppCompatActivity() {
             marginStart = solBosluk
         }
         lblUsb = TextView(this).apply {
-            text = "USB YOK"
+            text = "USB BAĞLAN"
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
@@ -473,16 +507,6 @@ class MainActivity : AppCompatActivity() {
             layoutParams = ustTusOlcu()
         }
         ust.addView(lblAtas)
-        ust.addView(TextView(this).apply {
-            text = "HAFIZA (CH)"
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#6d28d9"))
-            layoutParams = ustTusOlcu()
-            setOnClickListener { hafizaPenceresiAc() }
-        })
         var hafizaModu = true
         val btnVfoMem = TextView(this).apply {
             text = "HAFIZA (MEM)"
@@ -500,6 +524,26 @@ class MainActivity : AppCompatActivity() {
             }
         }
         ust.addView(btnVfoMem)
+        ust.addView(TextView(this).apply {
+            text = "OTOMATİK"
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#cbd5e1"))
+            setBackgroundColor(Color.parseColor("#1e293b"))
+            layoutParams = LinearLayout.LayoutParams(160, 56).apply { marginStart = 10 }
+            setOnClickListener { usbTaraVeBaglan() }
+        })
+        ust.addView(TextView(this).apply {
+            text = "↻"
+            textSize = 20f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#1e293b"))
+            layoutParams = LinearLayout.LayoutParams(56, 56).apply { marginStart = 6 }
+            setOnClickListener { usbTaraVeBaglan() }
+        })
         ust.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
         lblSaat = TextView(this).apply {
             text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
@@ -588,34 +632,78 @@ class MainActivity : AppCompatActivity() {
             textSize = 12f
             setPadding(12, 4, 12, 4)
         }
+        val frqKart = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#0b1220"))
+                setStroke(2, Color.parseColor("#334155"))
+            }
+            setPadding(12, 8, 12, 8)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+            ).apply {
+                topMargin = 8
+                bottomMargin = 8
+            }
+        }
+        val lblKanalAdi = TextView(this).apply {
+            text = "2M ÇAĞRI"
+            setTextColor(Color.parseColor("#38bdf8"))
+            typeface = Typeface.DEFAULT_BOLD
+            textSize = 14f
+            setPadding(10, 0, 0, 0)
+        }
         rozetSatir.addView(lblChRozet)
+        rozetSatir.addView(lblKanalAdi)
         rozetSatir.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
         rozetSatir.addView(lblShiftRozet)
         rozetSatir.addView(lblTonRozet)
         rozetSatir.addView(lblModRozet)
-        solPanel.addView(rozetSatir)
+        frqKart.addView(rozetSatir)
 
+        val frqSatir = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+            )
+        }
         val lblFrekans = TextView(this).apply {
             text = "145.500"
             setTextColor(Color.parseColor("#cbd5e1"))
-            textSize = 72f
-            typeface = Typeface.MONOSPACE
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            textSize = 100f
+            typeface = Typeface.create("calibri", Typeface.BOLD)
+            includeFontPadding = false
         }
-        solPanel.addView(lblFrekans)
+        val lblFrekansAlt = TextView(this).apply {
+            text = "00"
+            setTextColor(Color.parseColor("#cbd5e1"))
+            textSize = 60f
+            typeface = Typeface.create("calibri", Typeface.BOLD)
+            includeFontPadding = false
+            setPadding(6, 26, 0, 0)
+        }
+        frqSatir.addView(lblFrekans)
+        frqSatir.addView(lblFrekansAlt)
+        frqKart.addView(frqSatir)
+        solPanel.addView(frqKart)
 
         val adimSatir = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 74).apply { bottomMargin = 8 }
         }
-        fun adimButon(yazi: String, komut: String, sagBosluk: Int, solBosluk: Int) = Button(this).apply {
+        val adimSecenek = listOf("5 kHz" to 5_000L, "12.5 kHz" to 12_500L, "25 kHz" to 25_000L, "100 kHz" to 100_000L, "1 MHz" to 1_000_000L)
+        var adimIdx = 2
+        var aktifHz = 145_500_000L
+
+        fun adimButon(yazi: String, yon: Int, sagBosluk: Int, solBosluk: Int) = Button(this).apply {
             text = yazi
             textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
             setAllCaps(false)
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#1e293b"))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.15f).apply {
                 marginEnd = sagBosluk
                 marginStart = solBosluk
             }
@@ -623,7 +711,15 @@ class MainActivity : AppCompatActivity() {
                 when (e.action) {
                     MotionEvent.ACTION_DOWN -> {
                         v.setBackgroundColor(Color.parseColor("#0284c7"))
-                        thread { catGonder(komut, false) }
+                        if (hafizaModu) {
+                            thread { catGonder(if (yon < 0) "DN;" else "UP;", false) }
+                        } else {
+                            aktifHz = (aktifHz + yon * adimSecenek[adimIdx].second).coerceIn(30_000L, 470_000_000L)
+                            val s9 = String.format(Locale.US, "%09d", aktifHz)
+                            lblFrekans.text = "${s9.substring(0, 3).trimStart('0').ifEmpty { "0" }}.${s9.substring(3, 6)}"
+                            lblFrekansAlt.text = s9.substring(6, 8)
+                            thread { catGonder("FA$s9;", false) }
+                        }
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         v.setBackgroundColor(Color.parseColor("#1e293b"))
@@ -632,8 +728,45 @@ class MainActivity : AppCompatActivity() {
                 true
             }
         }
-        adimSatir.addView(adimButon("◀  KANAL -", "DN;", 6, 0))
-        adimSatir.addView(adimButon("KANAL +  ▶", "UP;", 0, 6))
+
+        val btnGeriAdim = adimButon("◀  KANAL -", -1, 5, 0)
+        val btnOrtaAdim = Button(this).apply {
+            text = "TÜM CH\nLİSTESİ"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setAllCaps(false)
+            setPadding(2, 2, 2, 2)
+            includeFontPadding = false
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#6d28d9"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.85f).apply {
+                marginStart = 4
+                marginEnd = 4
+            }
+            setOnClickListener {
+                if (hafizaModu) {
+                    hafizaPenceresiAc()
+                } else {
+                    adimIdx = (adimIdx + 1) % adimSecenek.size
+                    text = "ADIM\n${adimSecenek[adimIdx].first}"
+                }
+            }
+        }
+        val btnIleriAdim = adimButon("KANAL +  ▶", 1, 0, 5)
+        adimSatir.addView(btnGeriAdim)
+        adimSatir.addView(btnOrtaAdim)
+        adimSatir.addView(btnIleriAdim)
+
+        btnVfoMem.setOnClickListener {
+            hafizaModu = !hafizaModu
+            btnVfoMem.text = if (hafizaModu) "HAFIZA (MEM)" else "SERBEST (VFO)"
+            btnVfoMem.setBackgroundColor(Color.parseColor(if (hafizaModu) "#059669" else "#d97706"))
+            btnGeriAdim.text = if (hafizaModu) "◀  KANAL -" else "◀  FREKANS -"
+            btnIleriAdim.text = if (hafizaModu) "KANAL +  ▶" else "FREKANS +  ▶"
+            btnOrtaAdim.text = if (hafizaModu) "TÜM CH\nLİSTESİ" else "ADIM\n${adimSecenek[adimIdx].first}"
+            btnOrtaAdim.setBackgroundColor(Color.parseColor(if (hafizaModu) "#6d28d9" else "#0f766e"))
+            thread { catGonder("VM;", false) }
+        }
         solPanel.addView(adimSatir)
 
         var moniAcik = false
@@ -866,7 +999,7 @@ class MainActivity : AppCompatActivity() {
                         val hzStr = ifEslesme?.groupValues?.get(1) ?: Regex("FA(\\d{9})").find(faFallback)?.groupValues?.get(1)
                         if (hzStr != null) {
                             hzStr.toLongOrNull()?.let { hz ->
-                                if (hz > 0) lblFrekans.text = String.format(Locale.US, "%.3f", hz / 1_000_000.0)
+                                if (hz > 0) { val s9 = String.format(Locale.US, "%09d", hz); lblFrekans.text = "${s9.substring(0, 3).trimStart('0').ifEmpty { "0" }}.${s9.substring(3, 6)}"; lblFrekansAlt.text = s9.substring(6, 8) }
                             }
                         }
                         metreView.sYuzde = ((if (pwrHam > 0) pwrHam else smHam) * 100 / 255).coerceIn(0, 100)
@@ -883,6 +1016,12 @@ class MainActivity : AppCompatActivity() {
     }
 }
 // ==================== PARÇA 6B / 2 BİTİŞ ======================
+
+
+
+
+
+
 
 
 
